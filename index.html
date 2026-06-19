@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>8반의 감사 게시판</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- Gowun Dodum (고운도둠) & Gowun Batang (고운바탕) 폰트 불러오기 -->
+    <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+    <!-- FontAwesome 아이콘 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <style>
+        :root {
+            --theme-bg: #FFF5F7;
+            --theme-accent: #FFB6C1;
+            --theme-dark: #FF6B8B;
+            --theme-card-bg: #FFFFFF;
+            --theme-tape: rgba(255, 182, 193, 0.5);
+        }
+
+        body {
+            font-family: 'Gowun Dodum', sans-serif;
+            background-color: var(--theme-bg);
+            transition: background-color 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            color: #4a4a4a;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .title-font {
+            font-family: 'Gowun Batang', serif;
+        }
+
+        /* 스크롤바 디자인 */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--theme-accent); border-radius: 10px; }
+
+        /* 다이어리 마스킹 테이프 효과 */
+        .diary-tape {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%) rotate(-2deg);
+            width: 70px;
+            height: 22px;
+            background-color: var(--theme-tape);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.03);
+            border-left: 2px dashed rgba(255,255,255,0.5);
+            border-right: 2px dashed rgba(255,255,255,0.5);
+            z-index: 10;
+        }
+
+        /* 탭 활성화 스타일 */
+        .active-tab {
+            background-color: var(--theme-accent) !important;
+            color: white !important;
+            border-color: var(--theme-accent) !important;
+            transform: scale(1.08);
+            box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+        }
+
+        /* 폴라로이드 사진 스타일 일기 카드 */
+        .polaroid-card {
+            background: #ffffff;
+            border-radius: 4px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.04);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+        }
+
+        .polaroid-card:hover {
+            transform: translateY(-8px) rotate(1.5deg);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.08);
+        }
+
+        /* 모달 팝업 등장 애니메이션 */
+        @keyframes popIn {
+            0% { transform: translate(-50%, -45%) scale(0.9); opacity: 0; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+        .modal-animate {
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-8 px-4">
+
+    <!-- 연결 상태 배너 -->
+    <div id="status-banner" class="mb-4 px-4 py-1.5 rounded-full text-xs font-semibold shadow-sm flex items-center space-x-1.5 transition-all duration-500">
+        <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+            <span id="status-dot" class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+        </span>
+        <span id="status-text" class="text-gray-600">서버 연결을 확인 중입니다...</span>
+    </div>
+
+    <!-- 타이틀 -->
+    <h1 class="text-3xl md:text-5xl font-bold mb-3 text-center title-font tracking-tight text-gray-800 drop-shadow-sm">
+        8반의 감사 게시판
+    </h1>
+    
+    <!-- 7~10월 달력 전환 탭 -->
+    <div class="flex space-x-2 md:space-x-4 my-6 overflow-x-auto pb-2 max-w-full px-2" id="nav-container">
+        <button onclick="changeMonth(7)" id="tab-7" class="month-tab active-tab bg-white border-2 border-pink-100 text-gray-700 rounded-2xl px-6 py-2.5 text-base font-bold transition-all duration-300 whitespace-nowrap shadow-sm">7월</button>
+        <button onclick="changeMonth(8)" id="tab-8" class="month-tab bg-white border-2 border-gray-100 text-gray-500 rounded-2xl px-6 py-2.5 text-base font-bold transition-all duration-300 whitespace-nowrap shadow-sm hover:border-blue-200">8월</button>
+        <button onclick="changeMonth(9)" id="tab-9" class="month-tab bg-white border-2 border-gray-100 text-gray-500 rounded-2xl px-6 py-2.5 text-base font-bold transition-all duration-300 whitespace-nowrap shadow-sm hover:border-yellow-200">9월</button>
+        <button onclick="changeMonth(10)" id="tab-10" class="month-tab bg-white border-2 border-gray-100 text-gray-500 rounded-2xl px-6 py-2.5 text-base font-bold transition-all duration-300 whitespace-nowrap shadow-sm hover:border-purple-200">10월</button>
+    </div>
+
+    <!-- 우리 반 감사 온도계 (현황판) -->
+    <div class="w-full max-w-4xl bg-white/80 backdrop-blur-sm rounded-3xl p-5 mb-8 shadow-sm border border-white/50 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="flex items-center space-x-3">
+            <span class="text-3xl">💝</span>
+            <div>
+                <h3 class="font-bold text-gray-800 text-base md:text-lg"><span id="summary-month">7</span>월 감사 모음판</h3>
+                <p class="text-xs text-gray-500">우리 반의 따뜻한 마음들이 모여 온도가 올라갑니다.</p>
+            </div>
+        </div>
+        <div class="w-full md:w-3/5 flex items-center space-x-3">
+            <div class="w-full bg-gray-100 h-5 rounded-full overflow-hidden p-0.5 border border-gray-200/50">
+                <div id="progress-bar" class="h-full bg-gradient-to-r from-pink-300 to-pink-400 rounded-full transition-all duration-1000 ease-out" style="width: 0%"></div>
+            </div>
+            <span id="progress-text" class="text-sm font-bold text-gray-600 whitespace-nowrap">0 / 25명</span>
+        </div>
+    </div>
+
+    <!-- 로딩 스피너 (데이터 연결 전 잠깐 노출) -->
+    <div id="loading" class="flex flex-col items-center justify-center py-20">
+        <div class="w-12 h-12 border-4 border-gray-200 border-t-pink-400 rounded-full animate-spin mb-4"></div>
+        <p class="text-gray-500 text-sm animate-pulse">우리들의 따뜻한 기록을 불러오는 중...</p>
+    </div>
+
+    <!-- 1번부터 25번까지 감사 일기판 컨테이너 -->
+    <div id="board" class="hidden grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-5 md:gap-7 w-full max-w-4xl pb-24">
+        <!-- 자바스크립트로 25개 카드가 그려집니다 -->
+    </div>
+
+    <!-- 모달 백그라운드 오버레이 -->
+    <div id="modal-overlay" class="hidden fixed inset-0 bg-black/30 backdrop-blur-sm z-40" onclick="closeModal()"></div>
+    
+    <!-- 글쓰기/일기 읽기 통합 다이어리 팝업 -->
+    <div id="modal" class="hidden fixed top-1/2 left-1/2 w-[90%] max-w-md bg-white rounded-[32px] p-6 md:p-8 z-50 modal-animate border-4 border-white shadow-[0_25px_60px_-15px_rgba(0,0,0,0.15)]">
+        <!-- 다이어리 상단 미니 테이프 장식 -->
+        <div class="diary-tape" style="width: 100px; height: 24px; top: -14px;"></div>
+        
+        <h2 id="modal-title" class="text-2xl font-bold mb-4 text-center title-font tracking-wide text-gray-800"></h2>
+        
+        <!-- 글쓰기 화면 -->
+        <div id="write-mode" class="hidden flex-col">
+            <div class="bg-amber-50/50 rounded-2xl p-4 border border-amber-100 mb-4 text-xs text-amber-800 flex items-start space-x-2">
+                <span class="text-sm mt-0.5">⚠️</span>
+                <p class="leading-relaxed">한 번 기록한 감사는 지워지지 않고 영구 보존됩니다.<br>소중하고 진심 어린 감사함을 가득 채워주세요.</p>
+            </div>
+            <textarea id="write-area" class="w-full h-44 bg-gray-50/50 border border-gray-200 rounded-2xl p-4 text-base md:text-lg resize-none focus:outline-none focus:ring-2 focus:ring-pink-300 focus:bg-white transition-all placeholder-gray-400 leading-relaxed" placeholder="오늘 고마웠던 친구나 하루 동안 있었던 사소한 행복을 편안하게 적어주세요!"></textarea>
+            <div class="flex justify-center space-x-3 mt-6">
+                <button onclick="showConfirm()" class="theme-bg text-white px-7 py-3.5 rounded-2xl font-bold shadow-md hover:brightness-95 transition active:scale-95 text-base" style="background-color: var(--theme-accent);">💾 마음 저장하기</button>
+                <button onclick="closeModal()" class="bg-gray-100 text-gray-500 px-6 py-3.5 rounded-2xl font-bold hover:bg-gray-200 transition active:scale-95 text-base">닫기</button>
+            </div>
+        </div>
+
+        <!-- 일기장 읽기 화면 -->
+        <div id="read-mode" class="hidden flex-col">
+            <div class="relative bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px] bg-amber-50/20 border border-amber-100/50 rounded-2xl p-6 min-h-[180px] flex items-center justify-center">
+                <div id="read-area" class="w-full text-base md:text-lg leading-relaxed text-gray-700 whitespace-pre-wrap break-words text-center font-medium"></div>
+            </div>
+            <div class="flex justify-center mt-6">
+                <button onclick="closeModal()" class="bg-gray-100 text-gray-500 px-8 py-3.5 rounded-2xl font-bold hover:bg-gray-200 transition active:scale-95 text-base">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 저장 확인 팝업 (얼럿 대체) -->
+    <div id="confirm-overlay" class="hidden fixed inset-0 bg-black/45 z-[60]"></div>
+    <div id="confirm-box" class="hidden fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white rounded-[24px] p-6 z-[70] w-[85%] max-w-xs text-center shadow-2xl border border-gray-100">
+        <div class="text-4xl mb-3">🔒</div>
+        <h3 class="text-lg font-bold mb-2 text-gray-800">이 마음에 자물쇠를 채울까요?</h3>
+        <p class="text-gray-500 mb-6 text-xs leading-relaxed">저장 후에는 내용을 수정하거나 삭제할 수 없으며, 8반 친구들과 함께 평생 간직됩니다.</p>
+        <div class="flex flex-col space-y-2">
+            <button onclick="executeSave()" class="theme-bg text-white w-full py-3 rounded-xl font-bold shadow-sm active:scale-95 text-sm" style="background-color: var(--theme-accent);">네, 기록할래요</button>
+            <button onclick="hideConfirm()" class="bg-gray-100 text-gray-600 w-full py-2.5 rounded-xl font-bold active:scale-95 text-sm">다시 생각할래요</button>
+        </div>
+    </div>
+
+    <!-- 토스트 메시지 팝업 -->
+    <div id="toast" class="fixed bottom-10 left-1/2 transform -translate-x-1/2 bg-gray-800/90 backdrop-blur-sm text-white px-6 py-3 rounded-2xl shadow-xl transition-all duration-300 opacity-0 pointer-events-none z-[100] font-bold text-sm tracking-wide">
+        알림 메시지
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 전역 변수 정의
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'class8-gratitude';
+        
+        // 환경 변수가 없을 때를 대비한 안전 체크 장치
+        const firebaseConfigExists = typeof __firebase_config !== 'undefined' && __firebase_config;
+        const firebaseConfig = firebaseConfigExists ? JSON.parse(__firebase_config) : null;
+
+        let app, db, auth, user = null;
+        let allData = {}; 
+        let isCloudMode = false;
+        let isDataLoaded = false;
+
+        // 알림 메시지 출력
+        window.showToast = function(msg) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.style.opacity = '1';
+            toast.style.transform = 'translate(-50%, -15px)';
+            
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translate(-50%, 0)';
+            }, 2500);
+        }
+
+        // 로컬 브라우저 저장 모드로 즉시 전환시키는 헬퍼 함수
+        function switchToLocalStorageMode(reason) {
+            if (isDataLoaded) return; // 이미 데이터가 로드되었다면 건너뜀
+            
+            isCloudMode = false;
+            isDataLoaded = true;
+            console.log(`로컬 저장소 모드 활성화: ${reason}`);
+
+            // 상단 연결 상태 배너 교체
+            const banner = document.getElementById('status-banner');
+            const dot = document.getElementById('status-dot');
+            const text = document.getElementById('status-text');
+            
+            banner.className = "mb-4 px-4 py-1.5 rounded-full text-xs font-semibold shadow-sm flex items-center space-x-1.5 transition-all bg-amber-50 border border-amber-200 text-amber-800";
+            dot.className = "relative inline-flex rounded-full h-2 w-2 bg-amber-500 animate-pulse";
+            text.innerText = "개인 모드 (이 기기에만 안전하게 보존 중)";
+
+            // 로딩 숨기고 게시판 표출
+            document.getElementById('loading').classList.add('hidden');
+            document.getElementById('board').classList.remove('hidden');
+
+            // 로컬 스토리지 데이터 로드
+            loadLocalStorageData();
+            window.renderBoard();
+        }
+
+        // 로컬 스토리지에 있는 데이터를 메모리로 복사
+        function loadLocalStorageData() {
+            allData = {};
+            for (let m = 7; m <= 10; m++) {
+                for (let s = 1; s <= 25; s++) {
+                    const localKey = `thanks_${m}_${s}`;
+                    const savedText = localStorage.getItem(localKey);
+                    if (savedText) {
+                        allData[`${m}_${s}`] = { text: savedText };
+                    }
+                }
+            }
+        }
+
+        // Firebase 연동
+        async function initFirebase() {
+            // 1. Firebase 설정 정보가 유효하지 않으면 즉시 로컬 저장소 모드로 구동
+            if (!firebaseConfig || !firebaseConfig.apiKey) {
+                switchToLocalStorageMode("Firebase 환경 설정 변수가 정의되지 않음");
+                return;
+            }
+
+            // 2. 최대 1.5초까지만 서버 응답을 대기하고, 지연 시 로컬 모드로 넘어가도록 타임아웃 처리
+            const timeoutId = setTimeout(() => {
+                if (!isDataLoaded) {
+                    switchToLocalStorageMode("Firebase 연결 타임아웃 (1.5초 경과)");
+                }
+            }, 1500);
+
+            try {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                user = auth.currentUser;
+
+                if (user) {
+                    // 데이터 실시간 동기화 구독 시작
+                    const dataRef = collection(db, 'artifacts', appId, 'public', 'data', 'entries');
+                    onSnapshot(dataRef, (snapshot) => {
+                        clearTimeout(timeoutId); // 타임아웃 해제
+                        allData = {};
+                        snapshot.forEach((doc) => {
+                            allData[doc.id] = doc.data();
+                        });
+                        
+                        isCloudMode = true;
+                        isDataLoaded = true;
+
+                        // 상단 클라우드 연결 배너 활성화
+                        const banner = document.getElementById('status-banner');
+                        const dot = document.getElementById('status-dot');
+                        const text = document.getElementById('status-text');
+                        
+                        banner.className = "mb-4 px-4 py-1.5 rounded-full text-xs font-semibold shadow-sm flex items-center space-x-1.5 transition-all bg-emerald-50 border border-emerald-200 text-emerald-800";
+                        dot.className = "relative inline-flex rounded-full h-2 w-2 bg-emerald-500";
+                        text.innerText = "클라우드 연동 완료 (모두와 실시간 공유 중)";
+
+                        document.getElementById('loading').classList.add('hidden');
+                        document.getElementById('board').classList.remove('hidden');
+                        
+                        window.renderBoard(); 
+                    }, (error) => {
+                        console.warn("데이터 연동 에러, 로컬 모드로 백업:", error);
+                        clearTimeout(timeoutId);
+                        switchToLocalStorageMode("onSnapshot 연동 오류 발생");
+                    });
+                }
+            } catch (e) {
+                console.warn("인증 실패 또는 네트워크 장애. 로컬 모드로 연동:", e);
+                clearTimeout(timeoutId);
+                switchToLocalStorageMode("Firebase 접속 예외 발생");
+            }
+        }
+
+        // 초기 시작 진행
+        initFirebase();
+
+        // 외부에 세이브/불러오기 기능들을 바인딩
+        window.saveDataToCloud = async function(month, studentNum, text) {
+            if (!isCloudMode || !user) {
+                // [로컬 모드 저장]
+                try {
+                    localStorage.setItem(`thanks_${month}_${studentNum}`, text);
+                    allData[`${month}_${studentNum}`] = { text: text };
+                    return true;
+                } catch(e) {
+                    return false;
+                }
+            }
+
+            // [클라우드 연동 저장]
+            try {
+                const docId = `${month}_${studentNum}`;
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'entries', docId);
+                
+                await setDoc(docRef, {
+                    month: month,
+                    studentId: studentNum,
+                    text: text,
+                    timestamp: Date.now(),
+                    authorUid: user.uid
+                });
+                return true;
+            } catch(e) {
+                console.error("클라우드 저장 실패:", e);
+                return false;
+            }
+        }
+        
+        window.getCloudData = function(month, studentNum) {
+            const docId = `${month}_${studentNum}`;
+            return allData[docId] ? allData[docId].text : null;
+        }
+    </script>
+
+    <script>
+        let currentMonth = 7;
+        let selectedStudent = null;
+
+        // 월별 파스텔 일기 테마 색감 테이블
+        const themes = {
+            7: { 
+                bg: '#FFF5F7', // 러블리 핑크
+                accent: '#FFB6C1', 
+                dark: '#FF6B8B', 
+                tape: 'rgba(255, 182, 193, 0.45)',
+                cardText: '#FF82AB'
+            }, 
+            8: { 
+                bg: '#F0F9FF', // 상큼한 오션블루
+                accent: '#BAE6FD', 
+                dark: '#0284C7', 
+                tape: 'rgba(186, 230, 253, 0.45)',
+                cardText: '#38BDF8'
+            }, 
+            9: { 
+                bg: '#FEFCE8', // 포근한 레몬 옐로우
+                accent: '#FEF08A', 
+                dark: '#A16207', 
+                tape: 'rgba(254, 240, 138, 0.55)',
+                cardText: '#EAB308'
+            }, 
+            10:{ 
+                bg: '#FAF5FF', // 감성 라벤더 퍼플
+                accent: '#E9D5FF', 
+                dark: '#7E22CE', 
+                tape: 'rgba(233, 213, 255, 0.45)',
+                cardText: '#C084FC'
+            }  
+        };
+
+        const root = document.documentElement;
+
+        // 선택 월 변경
+        window.changeMonth = function(month) {
+            currentMonth = month;
+            
+            // 1. 테마 변수 변경
+            root.style.setProperty('--theme-bg', themes[month].bg);
+            root.style.setProperty('--theme-accent', themes[month].accent);
+            root.style.setProperty('--theme-dark', themes[month].dark);
+            root.style.setProperty('--theme-tape', themes[month].tape);
+
+            // 2. 상단 헤더 월 텍스트 교체
+            document.getElementById('summary-month').innerText = month;
+
+            // 3. 네비게이션 버튼 활성화 UI 처리
+            document.querySelectorAll('.month-tab').forEach(btn => {
+                btn.classList.remove('active-tab', 'border-pink-200', 'border-blue-200', 'border-yellow-200', 'border-purple-200');
+                btn.classList.add('border-gray-100', 'text-gray-500');
+                
+                if (parseInt(btn.id.split('-')[1]) === month) {
+                    btn.classList.remove('border-gray-100', 'text-gray-500');
+                    btn.classList.add('active-tab');
+                }
+            });
+
+            // 4. 게시판 다시 렌더링
+            window.renderBoard();
+        }
+
+        // 25인 감사 카드 생성
+        window.renderBoard = function() {
+            const board = document.getElementById('board');
+            if (!board) return;
+            board.innerHTML = ''; 
+
+            let writtenCount = 0; // 몇 명이 썼는지 체크
+
+            for (let i = 1; i <= 25; i++) {
+                let savedText = null;
+                if (window.getCloudData) {
+                    savedText = window.getCloudData(currentMonth, i);
+                }
+
+                // 폴라로이드 스타일 디자인 컨테이너 생성
+                const card = document.createElement('div');
+                card.className = "polaroid-card p-4 aspect-[4/5] flex flex-col justify-between cursor-pointer";
+                
+                // 각 카드별 살짝 비뚤어지는 내추럴 회전 각도 연출
+                const rotateDeg = (i % 3 === 0) ? 'rotate-1' : (i % 3 === 1) ? '-rotate-1' : 'rotate-0';
+                card.classList.add(rotateDeg);
+
+                // 마스킹 테이프 부착
+                const tape = document.createElement('div');
+                tape.className = "diary-tape";
+                card.appendChild(tape);
+
+                if (savedText) {
+                    // 작성 성공 카드
+                    writtenCount++;
+                    card.innerHTML += `
+                        <div class="h-2/3 flex flex-col items-center justify-center pt-2">
+                            <span class="text-3xl mb-1 filter drop-shadow">💌</span>
+                            <p class="text-xs text-gray-500 text-center line-clamp-2 px-1 leading-relaxed mt-1">"${savedText}"</p>
+                        </div>
+                        <div class="border-t border-dashed border-gray-100 pt-2 flex items-center justify-between mt-auto">
+                            <span class="text-lg font-bold text-gray-700">${i}번</span>
+                            <span class="text-xs font-bold text-pink-400">보존됨💖</span>
+                        </div>
+                    `;
+                } else {
+                    // 미작성 빈칸 카드
+                    card.innerHTML += `
+                        <div class="h-2/3 flex flex-col items-center justify-center pt-2">
+                            <i class="fa-solid fa-feather-pointed text-2xl text-gray-300 mb-1.5"></i>
+                            <p class="text-xs text-gray-400">마음 전하기</p>
+                        </div>
+                        <div class="border-t border-dashed border-gray-100 pt-2 flex items-center justify-between mt-auto">
+                            <span class="text-lg font-bold text-gray-400">${i}번</span>
+                            <span class="text-xs text-gray-300">비어있음</span>
+                        </div>
+                    `;
+                }
+
+                card.onclick = () => openModal(i);
+                board.appendChild(card);
+            }
+
+            // 온도계/진척도 그래프 업데이트
+            const progressPercentage = (writtenCount / 25) * 100;
+            const progressBar = document.getElementById('progress-bar');
+            const progressText = document.getElementById('progress-text');
+
+            if (progressBar && progressText) {
+                progressBar.style.width = `${progressPercentage}%`;
+                progressText.innerText = `${writtenCount} / 25명 (${Math.round(progressPercentage)}%)`;
+            }
+        }
+
+        // 모달 열기
+        function openModal(studentNum) {
+            selectedStudent = studentNum;
+            
+            document.getElementById('modal-title').innerText = `${currentMonth}월 감사 일기 - ${studentNum}번`;
+            
+            let savedText = null;
+            if (window.getCloudData) savedText = window.getCloudData(currentMonth, studentNum);
+
+            const writeMode = document.getElementById('write-mode');
+            const readMode = document.getElementById('read-mode');
+            const writeArea = document.getElementById('write-area');
+            const readArea = document.getElementById('read-area');
+
+            if (savedText) {
+                writeMode.classList.add('hidden');
+                readMode.classList.remove('hidden');
+                readMode.classList.add('flex');
+                readArea.innerText = savedText; 
+            } else {
+                readMode.classList.add('hidden');
+                readMode.classList.remove('flex');
+                writeMode.classList.remove('hidden');
+                writeMode.classList.add('flex');
+                writeArea.value = ''; 
+            }
+
+            document.getElementById('modal-overlay').classList.remove('hidden');
+            document.getElementById('modal').classList.remove('hidden');
+        }
+
+        window.closeModal = function() {
+            document.getElementById('modal-overlay').classList.add('hidden');
+            document.getElementById('modal').classList.add('hidden');
+        }
+
+        window.showConfirm = function() {
+            const text = document.getElementById('write-area').value.trim();
+            if (!text) {
+                showToast("감사한 내용을 한 자라도 채워주세요! ✍️");
+                return;
+            }
+            document.getElementById('confirm-overlay').classList.remove('hidden');
+            document.getElementById('confirm-box').classList.remove('hidden');
+        }
+
+        window.hideConfirm = function() {
+            document.getElementById('confirm-overlay').classList.add('hidden');
+            document.getElementById('confirm-box').classList.add('hidden');
+        }
+
+        // 저장 절차 실행
+        window.executeSave = async function() {
+            const text = document.getElementById('write-area').value.trim();
+            hideConfirm();
+            
+            // 버튼 상태 제어
+            const btn = document.querySelector('#write-mode button.theme-bg');
+            const originalText = btn.innerText;
+            btn.innerText = "저장하는 중...";
+            btn.disabled = true;
+
+            if (window.saveDataToCloud) {
+                const success = await window.saveDataToCloud(currentMonth, selectedStudent, text);
+                if (success) {
+                    showToast("진심이 예쁘게 기록되었습니다! 💖");
+                    closeModal();
+                    window.renderBoard();
+                } else {
+                    showToast("저장에 실패했습니다. 다시 시도해주세요.");
+                }
+            }
+            
+            btn.innerText = originalText;
+            btn.disabled = false;
+        }
+    </script>
+</body>
+</html>
